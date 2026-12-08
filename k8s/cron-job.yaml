@@ -1,0 +1,23 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: weather-ingestor-cron
+spec:
+  schedule: "0 * * * *"  # Runs at the top of every hour
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          restartPolicy: OnFailure
+          containers:
+            - name: weather-ingestor
+              image: gopiborra227/weather-app:latest
+              command: ["python", "ingest.py"]
+              env:
+                - name: VAULT_ADDR
+                  value: "http://vault:8200"
+                - name: VAULT_TOKEN
+                  value: "root"

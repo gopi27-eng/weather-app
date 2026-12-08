@@ -1,0 +1,68 @@
+services:
+  vault:
+    image: hashicorp/vault:latest
+    container_name: vault
+    ports:
+      - "8200:8200"
+    environment:
+      VAULT_DEV_ROOT_TOKEN_ID: ${VAULT_ROOT_TOKEN}
+      VAULT_DEV_LISTEN_ADDRESS: "0.0.0.0:8200"
+    cap_add:
+      - IPC_LOCK
+    command: vault server -dev
+
+  postgres:
+    image: postgres:16
+    container_name: weather-postgres
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  weather-ingestor:
+    build: .
+    container_name: weather-ingestor
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vault:
+        condition: service_started
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      VAULT_TOKEN: ${VAULT_ROOT_TOKEN}
+    # Runs immediately on startup, then every 3600 seconds (1 hour)
+    command: >
+      sh -c "while true; do
+        echo '[CRON] Running weather ingestion...';
+        python ingest.py;
+        echo '[CRON] Sleeping for 1 hour...';
+        sleep 3600;
+      done"
+    restart: unless-stopped
+
+  weather-dashboard:
+    build: .
+    container_name: weather-dashboard
+    ports:
+      - "8501:8501"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      vault:
+        condition: service_started
+    environment:
+      VAULT_ADDR: "http://vault:8200"
+      VAULT_TOKEN: ${VAULT_ROOT_TOKEN}
+    restart: unless-stopped
+
+volumes:
+  pgdata:
