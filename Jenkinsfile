@@ -63,14 +63,14 @@ spec:
                     passwordVariable: 'GIT_PASS'
                 )]) {
                     container('git') {
-                        sh '''
+                        sh """
                             git config user.email "jenkins@cluster.local"
                             git config user.name "Jenkins CI"
                             sed -i "s|image: ${IMAGE_NAME}.*|image: ${IMAGE_NAME}:${IMAGE_TAG}|g" k8s/weather-dashboard.yaml k8s/weather-cronjob.yaml
                             git add k8s/weather-dashboard.yaml k8s/weather-cronjob.yaml
                             git commit -m "chore(ci): bump image tag to ${IMAGE_TAG} [skip ci]" || echo "No changes"
-                            git push https://${GIT_USER}:${GIT_PASS}@${GIT_REPO} HEAD:main
-                        '''
+                            git push https://\${GIT_USER}:\${GIT_PASS}@${GIT_REPO} HEAD:main
+                        """
                     }
                 }
             }
